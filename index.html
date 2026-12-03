@@ -183,7 +183,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
 <script>
-var APP_VERSION = '2026-10-28a';
+var APP_VERSION = '2026-12-03a';
 /* Selbst-Aktualisierung: holt die Seite ohne Cache und lädt neu, wenn es eine neuere Version gibt */
 (function () {
   function pruefen() {
@@ -322,7 +322,7 @@ var APP_VERSION = '2026-10-28a';
     $('uvpOk').onclick = uvpSpeichern;
     $('hinzu').classList.remove('hidden');
     $('menge').value = a.ve || 1;
-    $('vehint').textContent = a.ve ? 'VE: ' + a.ve + ' Stück pro Karton' : 'Keine VE hinterlegt';
+    $('vehint').textContent = a.ve ? 'VE: ' + a.ve + ' Stück' + (a.karton && a.karton !== a.ve ? ' · Karton: ' + a.karton + ' Stück' : ' pro Karton') : 'Keine VE hinterlegt';
     $('preis').value = komma(a.vk);
     $('preis').placeholder = a.vk ? komma(a.vk) : 'kein VK hinterlegt';
     pruefePreis();

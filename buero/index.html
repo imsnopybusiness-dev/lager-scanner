@@ -263,7 +263,7 @@
 <div id="modalRoot"></div>
 
 <script>
-var APP_VERSION = '2026-11-24b';
+var APP_VERSION = '2026-12-03a';
 /* Selbst-Aktualisierung: holt die Seite ohne Cache und lädt neu, wenn es eine neuere Version gibt */
 (function () {
   function pruefen() {
@@ -640,7 +640,7 @@ function zeichneArtikel() {
   $('#aBody').innerHTML = l.length ? l.map(function (a) {
     var v = Number(a.verfuegbar) || 0, kl = v <= 0 ? 'zahl-leer' : (v <= schwelle ? 'zahl-knapp' : 'zahl-gut');
     return '<tr class="klick" data-ean="' + esc(a.ean) + '"><td>' + bildTag(a.bild) + '</td><td class="mono">' + esc(a.ean) + '</td><td>' + esc(a.name) + (a.aktiv === 'Nein' ? ' <span class="badge">inaktiv</span>' : '') + '</td><td>' + esc(a.kategorie) + '</td>' +
-      '<td class="z">' + zahl(a.ve) + '</td><td class="z ' + kl + '">' + zahl(a.verfuegbar) + '</td><td class="z">' + eurP(a.ek) + '</td>' +
+      '<td class="z" title="' + esc(veText(a)) + '">' + zahl(veV(a)) + (a.veVk && a.ve && a.veVk !== a.ve ? '<br><small class="grau">Krt ' + zahl(a.ve) + '</small>' : '') + '</td><td class="z ' + kl + '">' + zahl(a.verfuegbar) + '</td><td class="z">' + eurP(a.ek) + '</td>' +
       (s ? '<td class="z"><input class="inl" data-f="vk" value="' + esc(preisFeld(a.vk)) + '" placeholder="VK"></td><td class="z"><input class="inl" data-f="uvp" value="' + esc(preisFeld(a.uvp)) + '" placeholder="UVP"></td>'
          : '<td class="z">' + eurP(a.vk) + '</td><td class="z">' + eur(a.uvp) + '</td>') +
       '<td class="z">' + proz(a.marge) + '</td></tr>';
@@ -679,8 +679,11 @@ function artikelForm(ean, vorgabe) {
       '<div class="feld"><label>Lagerplatz</label><input id="fLagerplatz" value="' + esc(x.lagerplatz || '') + '"></div>' +
       '<div class="feld voll"><label>Staffel (ab Menge : Stückpreis € – oder Rabatt %)</label><input id="fStaffel" value="' + esc(x.staffel || '') + '" placeholder="' + esc('z. B. 500:0,35; 1000:0,32' + (staffelStd() ? '  ·  leer = Standard: ' + staffelStd() : '')) + '">' +
       '<div class="grau" id="fStaffelInfo" style="font-size:12px;margin-top:4px"></div></div>' +
-      '<div class="feld"><label>VE (Stk/Karton)</label><input id="fVe" value="' + esc(komma(x.ve)) + '" inputmode="numeric"></div>' +
-      '<div class="feld"><label>Kartons/Palette</label><input id="fKartonsPalette" value="' + esc(komma(x.kartonsPalette)) + '" inputmode="numeric"></div>' +
+      '<div class="feld voll" style="margin-bottom:-6px"><label style="font-weight:700">Verpackung</label></div>' +
+      '<div class="feld"><label title="Kleinste Menge, die der Kunde bestellen kann (z. B. 12er-Pack)">VE – Verkaufseinheit (Stk)</label><input id="fVeVk" value="' + esc(komma(x.veVk)) + '" inputmode="numeric" placeholder="leer = ganzer Karton"></div>' +
+      '<div class="feld"><label>Stk pro Karton</label><input id="fVe" value="' + esc(komma(x.ve)) + '" inputmode="numeric"></div>' +
+      '<div class="feld"><label>Kartons pro Palette</label><input id="fKartonsPalette" value="' + esc(komma(x.kartonsPalette)) + '" inputmode="numeric"></div>' +
+      '<div class="feld"><label>Stk pro Palette</label><input id="fStkPal" disabled></div>' +
       '<div class="feld"><label>EK netto €</label><input id="fEk" value="' + esc(komma(x.ek)) + '" inputmode="decimal"></div>' +
       '<div class="feld"><label>VK netto €</label><input id="fVk" value="' + esc(komma(x.vk)) + '" inputmode="decimal"></div>' +
       '<div class="feld"><label>UVP Hersteller (brutto) €</label><input id="fUvp" value="' + esc(komma(x.uvp)) + '" inputmode="decimal"></div>' +
@@ -690,6 +693,8 @@ function artikelForm(ean, vorgabe) {
     var dr = drawer(neu ? 'Neuer Artikel' : 'Artikel bearbeiten', inhalt, '<button class="btn sek" data-zu>Abbrechen</button><button class="btn" id="fSpeichern">Speichern</button>');
     $$('[data-zu]', dr.el).forEach(function (b) { b.onclick = dr.zu; });
     var marge = function () { var ek = parseFloat(($('#fEk').value || '').replace(',', '.')), vk = parseFloat(($('#fVk').value || '').replace(',', '.')); $('#fMarge').value = vk > 0 && ek >= 0 ? proz((vk - ek) / vk) + ' · ' + eurP(vk - ek) + ' je Stück' : ''; };
+    var stkPal = function () { var k = parseFloat(($('#fVe').value || '').replace(',', '.')), p = parseFloat(($('#fKartonsPalette').value || '').replace(',', '.')), v = parseFloat(($('#fVeVk').value || '').replace(',', '.')); $('#fStkPal').value = k > 0 && p > 0 ? zahl(k * p) + ' Stk' + (v > 0 ? ' = ' + zahl(Math.floor(k * p / v)) + ' VE' : '') : ''; };
+    ['#fVe', '#fKartonsPalette', '#fVeVk'].forEach(function (s) { $(s).addEventListener('input', stkPal); }); stkPal();
     var stInfo = function () {
       var t = $('#fStaffel').value.trim(), vk = parseFloat(($('#fVk').value || '').replace(',', '.')), st = staffelParse(t ? t : staffelStd());
       $('#fStaffelInfo').textContent = /^(keine|nein|aus|-)$/i.test(t) ? 'Keine Staffel für diesen Artikel.' :
@@ -705,7 +710,7 @@ function artikelForm(ean, vorgabe) {
     bf.ondrop = function (ev) { ev.preventDefault(); bf.classList.remove('drag'); var f = ev.dataTransfer.files[0]; if (f) setzeBild(f); };
     $('#fSpeichern').onclick = function () {
       var d = { altEan: a ? a.ean : '' };
-      ['ean', 'aktiv', 'name', 'beschreibung', 'kategorie', 'lieferant', 'liefArtNr', 'lagerplatz', 'staffel', 've', 'kartonsPalette', 'ek', 'vk', 'uvp', 'notiz', 'bildUrl', 'menge'].forEach(function (k) {
+      ['ean', 'aktiv', 'name', 'beschreibung', 'kategorie', 'lieferant', 'liefArtNr', 'lagerplatz', 'staffel', 'veVk', 've', 'kartonsPalette', 'ek', 'vk', 'uvp', 'notiz', 'bildUrl', 'menge'].forEach(function (k) {
         var el = $('#f' + k.charAt(0).toUpperCase() + k.slice(1)); if (el) d[k] = el.value;
       });
       if (bild) d.bild = bild;
@@ -915,13 +920,13 @@ function zeichneBeleg(b, e) {
   if ($('#npSuche')) {
     artikelSuche($('#npSuche'), function (a) {
       gewaehlt = a; $('#npSuche').value = a.name + ' (' + a.ean + ')';
-      $('#npMenge').value = a.ve || 1; $('#npPreis').placeholder = a.vk ? preisFeld(a.vk) : 'Preis'; $('#npMenge').focus(); $('#npMenge').select();
+      $('#npMenge').value = veV(a) || 1; $('#npPreis').placeholder = a.vk ? preisFeld(a.vk) : 'Preis'; $('#npMenge').focus(); $('#npMenge').select();
     });
     var hinzu = function () {
       var s = $('#npSuche').value.trim();
       var ean = gewaehlt ? gewaehlt.ean : (/^\d{8,14}$/.test(s) ? s : '');
       if (!ean) { toast('Bitte einen Artikel aus der Liste wählen.', true); return; }
-      var par = { nr: b.nr, ean: ean, menge: $('#npMenge').value || (gewaehlt && gewaehlt.ve) || 1 };
+      var par = { nr: b.nr, ean: ean, menge: $('#npMenge').value || (gewaehlt && veV(gewaehlt)) || 1 };
       if ($('#npPreis').value.trim()) par.preis = $('#npPreis').value.trim();
       mitKnopf($('#npOk'), api('b_position', par))
         .then(function (x) { neu(x); setTimeout(function () { $('#npSuche') && $('#npSuche').focus(); }, 50); }).catch(fehler);
@@ -1335,7 +1340,7 @@ SEITEN.sortiment = function () {
       $('#soAlle').checked = gew.length > 0; $('#soAlle').indeterminate = gew.length > 0 && gew.length < l.length;
       $('#soB').innerHTML = l.map(function (a) {
         var eig = S.eigene[a.ean] !== undefined, an = !S.aus[a.ean];
-        return '<tr' + (an ? '' : ' style="opacity:.4"') + '><td><input type="checkbox" data-wahl="' + esc(a.ean) + '"' + (an ? ' checked' : '') + '></td><td>' + bildTag(a.bild) + '</td><td class="mono">' + esc(a.ean) + '</td><td>' + esc(a.name) + '</td><td>' + esc(a.kategorie) + '</td><td class="z">' + zahl(a.ve) + '</td><td class="z">' + zahl(a.verfuegbar) + '</td><td class="z">' + eur(a.uvp) + '</td>' +
+        return '<tr' + (an ? '' : ' style="opacity:.4"') + '><td><input type="checkbox" data-wahl="' + esc(a.ean) + '"' + (an ? ' checked' : '') + '></td><td>' + bildTag(a.bild) + '</td><td class="mono">' + esc(a.ean) + '</td><td>' + esc(a.name) + '</td><td>' + esc(a.kategorie) + '</td><td class="z">' + zahl(veV(a)) + '</td><td class="z">' + zahl(a.verfuegbar) + '</td><td class="z">' + eur(a.uvp) + '</td>' +
           '<td class="z grau">' + eurP(a.vk) + '</td><td class="z">' + (p ? '<input class="inl" data-ean="' + esc(a.ean) + '" style="width:84px;text-align:right' + (eig ? ';background:#FFF4D6;font-weight:600' : '') + '" inputmode="decimal" value="' + esc(preisFeld(preisVon(a))) + '"' + (eig ? ' title="Einzeln angepasst – leeren für den berechneten Preis"' : '') + '>' : '–') + '</td></tr>';
       }).join('') || '<tr><td colspan="10" class="leerstand">Keine Artikel für diese Auswahl.</td></tr>';
       $('#soB').querySelectorAll('input[data-wahl]').forEach(function (cb) { cb.onchange = function () { if (cb.checked) delete S.aus[cb.dataset.wahl]; else S.aus[cb.dataset.wahl] = 1; zeichne(); }; });
@@ -1704,6 +1709,9 @@ function slDetails(kopf, r, z) {
   });
   return Object.keys(d).length ? d : null;
 }
+// Verkaufseinheit (12er-Pack usw.), sonst ganzer Karton
+function veV(a) { return a && a.veVk !== '' && a.veVk != null && Number(a.veVk) > 0 ? Number(a.veVk) : (a ? a.ve : ''); }
+function veText(a) { return [a.veVk ? 'VE ' + a.veVk + ' Stk' : '', a.ve ? a.ve + ' Stk/Karton' : '', a.kartonsPalette ? a.kartonsPalette + ' Kartons/Palette' : '', a.ve && a.kartonsPalette ? (a.ve * a.kartonsPalette) + ' Stk/Palette' : ''].filter(String).join(' · '); }
 function slZahl(t) {
   t = String(t == null ? '' : t).replace(/€|eur/gi, '').trim();
   var m = t.match(/-?\d[\d.,\s]*/); if (!m) return '';
@@ -2662,7 +2670,7 @@ SEITEN.liste = function () {
       $('#liB').innerHTML = sichtbar.map(function (a) {
         var p = nl.preise[a.ean] !== undefined ? nl.preise[a.ean] : preisFeld(a.vk);
         return '<tr data-ean="' + esc(a.ean) + '"' + (nl.aus[a.ean] ? ' style="opacity:.45"' : '') + '><td><input type="checkbox" data-w' + (nl.aus[a.ean] ? '' : ' checked') + '></td><td>' + bildTag(a.bild) + '</td><td class="mono">' + esc(a.ean) + '</td><td>' + esc(a.name) + '</td>' +
-          '<td class="z">' + zahl(a.ve) + '</td><td class="z">' + zahl(a.verfuegbar) + '</td><td class="z">' + eur(a.uvp) + '</td>' +
+          '<td class="z">' + zahl(veV(a)) + '</td><td class="z">' + zahl(a.verfuegbar) + '</td><td class="z">' + eur(a.uvp) + '</td>' +
           '<td class="z"><input class="inl" data-p value="' + esc(p) + '" placeholder="–"></td></tr>';
       }).join('') || '<tr><td colspan="8" class="leerstand">Keine Artikel für diese Auswahl.</td></tr>';
       $$('#liB input[data-w]').forEach(function (c) { c.onchange = function () { var tr = c.closest('tr'); if (c.checked) delete nl.aus[tr.dataset.ean]; else nl.aus[tr.dataset.ean] = 1; tr.style.opacity = c.checked ? '' : '.45'; zaehle(); }; });
@@ -2687,7 +2695,7 @@ SEITEN.liste = function () {
         var sp = [];
         if (nl.sp.ean) sp.push(['EAN', function (a) { return String(a.ean); }, 16]);
         sp.push(['Bezeichnung', function (a) { return a.name; }, 50]);
-        if (nl.sp.ve) sp.push(['VE', function (a) { return zahlW(a.ve); }, 6, '0']);
+        if (nl.sp.ve) sp.push(['VE', function (a) { return zahlW(veV(a)); }, 6, '0']);
         if (nl.sp.menge) sp.push(['Menge', function (a) { return zahlW(a.verfuegbar); }, 10, '#,##0']);
         if (nl.sp.uvp) sp.push(['UVP', function (a) { return zahlW(a.uvp); }, 10, '#,##0.00 "€"']);
         if (nl.sp.preis) sp.push(['Preis netto', function (a) { return zahlW(nl.preise[a.ean] !== undefined ? nl.preise[a.ean] : a.vk); }, 12, '#,##0.00 "€"']);
