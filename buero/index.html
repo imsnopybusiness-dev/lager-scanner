@@ -263,7 +263,7 @@
 <div id="modalRoot"></div>
 
 <script>
-var APP_VERSION = '2026-12-03a';
+var APP_VERSION = '2026-12-09a';
 /* Selbst-Aktualisierung: holt die Seite ohne Cache und lädt neu, wenn es eine neuere Version gibt */
 (function () {
   function pruefen() {
@@ -953,29 +953,33 @@ function zeichneBeleg(b, e) {
   var pdfHolen = function (btn, art, neuErz) {
     if (!b.positionenListe.length) { toast('Der Beleg hat noch keine Positionen.', true); return; }
     // Lieferschein neu erzeugen: vorher Lieferdatum (= Versanddatum) abfragen
-    if (art === 'lieferschein' && lsDatum()) {
+    if (art === 'lieferschein') {
       var lsd = dokFrisch(b, 'Lieferschein');
       if (neuErz || !lsd) { lieferscheinDialog(); return; }
-      mitKnopf(btn, api('b_dokument', { id: lsd.id })).then(function (r) { pdfZeigen(r, { text: '📅 Lieferdatum ändern', fn: lieferscheinDialog }); }).catch(function (er) {
+      mitKnopf(btn, api('b_dokument', { id: lsd.id })).then(function (r) { pdfZeigen(r, { text: '✏️ Lieferdatum / Hinweis ändern', fn: lieferscheinDialog }); }).catch(function (er) {
         if (/Papierkorb|nicht gefunden/.test(er && er.message || '')) { b.dokumente = (b.dokumente || []).filter(function (x) { return x.id !== lsd.id; }); lieferscheinDialog(); } else fehler(er);
       });
       return;
     }
     mitKnopf(btn, belegPdfHolen(b, art, neuErz)).then(function (r) {
-      pdfZeigen(r, art === 'lieferschein' && lsDatum() ? { text: '📅 Lieferdatum ändern', fn: lieferscheinDialog } : null);
+      pdfZeigen(r, art === 'lieferschein' ? { text: '✏️ Lieferdatum / Hinweis ändern', fn: lieferscheinDialog } : null);
       if (r.erzeugt) api('b_beleg', { nr: b.nr }).then(neu).catch(function () {});
     }).catch(fehler);
   };
   var lieferscheinDialog = function () {
     var m = modal('<header><h3>🚚 Lieferschein ' + esc(b.nr) + '</h3><button class="icon-btn" data-zu>✕</button></header><div class="inhalt">' +
-      '<div class="feld"><label>Lieferdatum (Versanddatum)</label><input type="date" id="lsD" value="' + esc(b.lieferdatum || heuteIso()) + '"></div>' +
-      '<p class="grau" style="font-size:12.5px;margin:0">Der Tag, an dem die Ware bei euch rausgeht (Übergabe an Spedition/Paketdienst). Wird im Beleg gespeichert und in die Rechnung übernommen.</p></div>' +
+      '<div class="feld"><label>Lieferdatum (Versanddatum)</label><input type="date" id="lsD" value="' + esc(b.lieferdatum || heuteIso()) + '"' + (lsDatum() ? '' : ' disabled') + '></div>' +
+      '<p class="grau" style="font-size:12.5px;margin:0 0 12px">Der Tag, an dem die Ware bei euch rausgeht (Übergabe an Spedition/Paketdienst). Wird im Beleg gespeichert und in die Rechnung übernommen.</p>' +
+      '<div class="feld"><label>Hinweis auf dem Lieferschein (optional)</label><textarea id="lsH" rows="3" maxlength="400" placeholder="z. B. Teillieferung – restliche Ware folgt in KW 51" style="width:100%;resize:vertical">' + esc(b.hinweis || '') + '</textarea></div>' +
+      '<p class="grau" style="font-size:12.5px;margin:0">Steht fett über der Artikelliste. Leer lassen, wenn nichts Besonderes ist.</p></div>' +
       '<footer><button class="btn sek" data-zu>Abbrechen</button><button class="btn" id="lsOk">Lieferschein erstellen</button></footer>');
     $('#lsOk', m.el).onclick = function () {
-      var btn = this, d = $('#lsD', m.el).value;
-      var vorher = d !== (b.lieferdatum || '') ? api('b_beleg_kopf', { nr: b.nr, daten: { lieferdatum: d } }) : Promise.resolve(null);
+      var btn = this, d = $('#lsD', m.el).value, h = $('#lsH', m.el).value.trim(), dat = {};
+      if (lsDatum() && d !== (b.lieferdatum || '')) dat.lieferdatum = d;
+      if (h !== (b.hinweis || '')) dat.hinweis = h;
+      var vorher = Object.keys(dat).length ? api('b_beleg_kopf', { nr: b.nr, daten: dat }) : Promise.resolve(null);
       mitKnopf(btn, vorher.then(function () { return api('b_pdf', { art: 'lieferschein', nr: b.nr }); })).then(function (r) {
-        m.zu(); pdfZeigen(r, { text: '📅 Lieferdatum ändern', fn: lieferscheinDialog });
+        m.zu(); if ('hinweis' in dat) b.hinweis = h; if (dat.lieferdatum) b.lieferdatum = d; pdfZeigen(r, { text: '✏️ Lieferdatum / Hinweis ändern', fn: lieferscheinDialog });
         api('b_beleg', { nr: b.nr }).then(neu).catch(function () {});
       }).catch(fehler);
     };
